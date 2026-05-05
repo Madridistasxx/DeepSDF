@@ -1,4 +1,4 @@
-import meshplot as mp
+# import meshplot as mp
 import numpy as np
 import skimage
 import torch
@@ -52,7 +52,7 @@ def get_volume_coords(resolution = 50):
     """Get 3-dimensional vector (M, N, P) according to the desired resolutions."""
     # Define grid
     grid_values = torch.arange(-1, 1, float(1/resolution)).to(device) # e.g. 50 resolution -> 1/50 
-    grid = torch.meshgrid(grid_values, grid_values, grid_values)
+    grid = torch.meshgrid(grid_values, grid_values, grid_values, indexing="ij")
     
     grid_size_axis = grid_values.shape[0]
 
@@ -62,8 +62,8 @@ def get_volume_coords(resolution = 50):
     return coords, grid_size_axis
 
 
-def save_meshplot(vertices, faces, path):
-    mp.plot(vertices, faces, c=vertices[:, 2], filename=path)
+# def save_meshplot(vertices, faces, path):
+#     mp.plot(vertices, faces, c=vertices[:, 2], filename=path)
 
 
 def predict_sdf(latent, coords_batches, model):
