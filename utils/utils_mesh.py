@@ -2,10 +2,6 @@ import numpy as np
 import pybullet as pb
 import torch
 import trimesh
-from pytorch3d.io.obj_io import load_obj
-from pytorch3d.loss import chamfer_distance as cuda_cd
-from pytorch3d.ops.mesh_face_areas_normals import mesh_face_areas_normals
-from pytorch3d.ops.sample_points_from_meshes import _rand_barycentric_coords
 
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
@@ -83,69 +79,99 @@ def translate_rotate_mesh(pos_wrld_list, rot_M_wrld_list, pointclouds_list, obj_
     return pointcloud_wrld
 
 
-# adapted from: https://github.com/facebookresearch/Active-3D-Vision-and-Touch/blob/main/pterotactyl/utility/utils.py
-# returns the chamfer distance between a mesh and a point cloud (Ed. Smith)
 def chamfer_distance(verts, faces, gt_points, num=1000, repeat=1):
-    pred_points= batch_sample(verts, faces, num=num)
-    cd, _ = cuda_cd(pred_points, gt_points, batch_reduction=None)
-    if repeat > 1:
-        cds = [cd]
-        for i in range(repeat - 1):
-            pred_points = batch_sample(verts, faces, num=num)
-            cd, _ = cuda_cd(pred_points, gt_points, batch_reduction=None)
-            cds.append(cd)
-        cds = torch.stack(cds)
-        cd = cds.mean(dim=0)
-    return cd
+    """
+    verts:     (B, V, 3)
+    faces:     (F, 3)
+    gt_points: (B, N, 3)
+
+    Returns:
+        cd: (B,)
+    """
+    cds = []
+
+    for _ in range(repeat):
+        pred_points = batch_sample(verts, faces, num=num)
+
+        # dist: (B, num, N)
+        dist = torch.cdist(pred_points, gt_points, p=2) ** 2
+
+        pred_to_gt = dist.min(dim=2)[0].mean(dim=1)
+        gt_to_pred = dist.min(dim=1)[0].mean(dim=1)
+
+        cd = pred_to_gt + gt_to_pred
+        cds.append(cd)
+
+    return torch.stack(cds, dim=0).mean(dim=0)
 
 
-# implemented from: https://github.com/facebookresearch/Active-3D-Vision-and-Touch/blob/main/pterotactyl/utility/utils.py, MIT License
- # sample points from a batch of meshes
 def batch_sample(verts, faces, num=10000):
-    # Pytorch3D based code
+    """
+    Sample points from a batch of meshes without pytorch3d.
+
+    verts: (B, V, 3)
+    faces: (F, 3)
+
+    Returns:
+        samples: (B, num, 3)
+    """
     bs = verts.shape[0]
-    face_dim = faces.shape[0]
-    vert_dim = verts.shape[1]
-    # following pytorch3D convention shift faces to correctly index flatten vertices
-    F = faces.unsqueeze(0).repeat(bs, 1, 1)
-    F += vert_dim * torch.arange(0, bs).unsqueeze(-1).unsqueeze(-1).to(F.device)
-    # flatten vertices and faces
-    F = F.reshape(-1, 3)
-    V = verts.reshape(-1, 3)
-    with torch.no_grad():
-        areas, _ = mesh_face_areas_normals(V, F)
-        Ar = areas.reshape(bs, -1)
-        Ar[Ar != Ar] = 0
-        Ar = torch.abs(Ar / Ar.sum(1).unsqueeze(1))
-        Ar[Ar != Ar] = 1
 
-        sample_face_idxs = Ar.multinomial(num, replacement=True)
-        sample_face_idxs += face_dim * torch.arange(0, bs).unsqueeze(-1).to(Ar.device)
+    # face vertices: (B, F, 3, 3)
+    face_verts = verts[:, faces, :]
+    v0 = face_verts[:, :, 0, :]
+    v1 = face_verts[:, :, 1, :]
+    v2 = face_verts[:, :, 2, :]
 
-    # Get the vertex coordinates of the sampled faces.
-    face_verts = V[F]
-    v0, v1, v2 = face_verts[:, 0], face_verts[:, 1], face_verts[:, 2]
+    # face areas: (B, F)
+    cross = torch.cross(v1 - v0, v2 - v0, dim=-1)
+    areas = 0.5 * torch.linalg.norm(cross, dim=-1)
 
-    # Randomly generate barycentric coords.
-    w0, w1, w2 = _rand_barycentric_coords(bs, num, V.dtype, V.device)
+    # avoid NaN if mesh has zero total area
+    area_sum = areas.sum(dim=1, keepdim=True)
+    probs = torch.where(
+        area_sum > 0,
+        areas / area_sum.clamp_min(1e-12),
+        torch.ones_like(areas) / areas.shape[1]
+    )
 
-    # Use the barycentric coords to get a point on each sampled face.
-    A = v0[sample_face_idxs]  # (N, num_samples, 3)
-    B = v1[sample_face_idxs]
-    C = v2[sample_face_idxs]
-    samples = w0[:, :, None] * A + w1[:, :, None] * B + w2[:, :, None] * C
+    # sampled face indices: (B, num)
+    sample_face_idxs = torch.multinomial(probs, num_samples=num, replacement=True)
+
+    # gather sampled triangle vertices: (B, num, 3)
+    batch_idx = torch.arange(bs, device=verts.device)[:, None]
+    A = v0[batch_idx, sample_face_idxs]
+    B = v1[batch_idx, sample_face_idxs]
+    C = v2[batch_idx, sample_face_idxs]
+
+    # random barycentric coordinates
+    u = torch.rand(bs, num, device=verts.device, dtype=verts.dtype)
+    v = torch.rand(bs, num, device=verts.device, dtype=verts.dtype)
+
+    sqrt_u = torch.sqrt(u)
+    w0 = 1.0 - sqrt_u
+    w1 = sqrt_u * (1.0 - v)
+    w2 = sqrt_u * v
+
+    samples = (
+        w0[..., None] * A +
+        w1[..., None] * B +
+        w2[..., None] * C
+    )
 
     return samples
 
 
-# implemented from: https://github.com/facebookresearch/Active-3D-Vision-and-Touch/blob/main/pterotactyl/utility/utils.py, MIT License
-# loads the initial mesh and returns vertex, and face information
 def load_mesh_touch(obj):
-    obj_info = load_obj(obj)
-    verts = obj_info[0]
-    faces = obj_info[1].verts_idx
-    verts = torch.FloatTensor(verts).to(device)
-    faces = torch.LongTensor(faces).to(device)
+    """
+    Load mesh with trimesh instead of pytorch3d.
+    """
+    mesh = trimesh.load(obj, process=False)
+    mesh = _as_mesh(mesh)
+
+    verts = torch.as_tensor(mesh.vertices, dtype=torch.float32, device=device)
+    faces = torch.as_tensor(mesh.faces, dtype=torch.long, device=device)
+
     return verts, faces
 
 
