@@ -1,13 +1,16 @@
-import torch
 import os
-import model.model_sdf as sdf_model
-from utils import utils_deepsdf
-import trimesh
-from results import runs_sdf
-import results
+
 import numpy as np
-import config_files
+import torch
+import trimesh
 import yaml
+
+import config_files
+import model.model_sdf as sdf_model
+import results
+from results import runs_sdf
+from utils import utils_deepsdf
+
 """Extract mesh from an already optimised latent code and network. 
 Store the mesh in the same folder where the latent code is located."""
 

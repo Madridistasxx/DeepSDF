@@ -1,15 +1,18 @@
-import numpy as np
-import results 
 import os
-from utils import utils_mesh
-import point_cloud_utils as pcu
-import data.ShapeNetCoreV2 as ShapeNetCoreV2
-from glob import glob
 from datetime import datetime
-import config_files
-import yaml
+from glob import glob
+
+import numpy as np
+import point_cloud_utils as pcu
 import pybullet as pb
 import trimesh
+import yaml
+
+import config_files
+import data.ShapeNetCoreV2 as ShapeNetCoreV2
+import results
+from utils import utils_mesh
+
 """
 For each object, sample points and store their distance to the nearest triangle.
 Sampling follows the approach used in the DeepSDF paper.

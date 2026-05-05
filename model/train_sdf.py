@@ -1,20 +1,21 @@
-import torch
-import model.model_sdf as sdf_model
-import torch.optim as optim
-import data.dataset_sdf as dataset
-from torch.utils.data import random_split
-from torch.utils.data import DataLoader
-import results.runs_sdf as runs
-from utils.utils_deepsdf import SDFLoss_multishape
 import os
-from datetime import datetime
-import numpy as np
 import time
-from utils import utils_deepsdf
-import results
-from torch.utils.tensorboard import SummaryWriter
+from datetime import datetime
+
+import numpy as np
+import torch
+import torch.optim as optim
 import yaml
+from torch.utils.data import DataLoader, random_split
+from torch.utils.tensorboard import SummaryWriter
+
 import config_files
+import data.dataset_sdf as dataset
+import model.model_sdf as sdf_model
+import results
+import results.runs_sdf as runs
+from utils import utils_deepsdf
+from utils.utils_deepsdf import SDFLoss_multishape
 
 # Select device. The 'mps' device (macOS M1 architecture) is not supported as it cannot currently handle weith normalisation. 
 device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')

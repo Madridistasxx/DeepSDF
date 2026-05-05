@@ -1,9 +1,12 @@
-import torch.nn as nn
-import torch
 import copy
-from tqdm import tqdm
-from utils import utils_deepsdf
+
 import numpy as np
+import torch
+import torch.nn as nn
+from tqdm import tqdm
+
+from utils import utils_deepsdf
+
 """
 Model based on the paper 'DeepSDF'. 
 """

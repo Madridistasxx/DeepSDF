@@ -1,7 +1,7 @@
-import torch
 import meshplot as mp
-import skimage
 import numpy as np
+import skimage
+import torch
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 

@@ -1,17 +1,19 @@
-import torch
 import os
-import model.model_sdf as sdf_model
-from utils import utils_deepsdf
-import trimesh
-from results import runs_sdf
-import numpy as np
-import config_files
-import yaml
-import data.ShapeNetCoreV2 as ShapeNetCoreV2
-from utils import utils_mesh
-import pybullet as pb
 from datetime import datetime
+
+import numpy as np
+import pybullet as pb
+import torch
+import trimesh
+import yaml
 from torch.utils.tensorboard import SummaryWriter
+
+import config_files
+import data.ShapeNetCoreV2 as ShapeNetCoreV2
+import model.model_sdf as sdf_model
+from results import runs_sdf
+from utils import utils_deepsdf, utils_mesh
+
 """Infer and reconstruct mesh from a partial point cloud.
 Store the mesh in the same folder where the latent code is located."""
 
