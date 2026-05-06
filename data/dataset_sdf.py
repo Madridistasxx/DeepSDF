@@ -1,10 +1,9 @@
-import os
+from pathlib import Path
 
 import numpy as np
 import torch
+from omegaconf import DictConfig
 from torch.utils.data import Dataset
-
-import results
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -12,8 +11,8 @@ class SDFDataset(Dataset):
     """
     TODO: adapting to handle multiple objects
     """
-    def __init__(self, dataset_name):
-        samples_dict = np.load(os.path.join(os.path.dirname(results.__file__), f'samples_dict_{dataset_name}.npy'), allow_pickle=True).item()
+    def __init__(self, cfg: DictConfig):
+        samples_dict = np.load(Path(cfg.paths.results_dir) / f'samples_dict_{cfg.dataset.name}.npy', allow_pickle=True).item()
         self.data = dict()
         for obj_idx in list(samples_dict.keys()):  # samples_dict.keys() for all the objects
             for key in samples_dict[obj_idx].keys():   # keys are ['samples', 'sdf', 'latent_class', 'samples_latent_class']
@@ -33,7 +32,3 @@ class SDFDataset(Dataset):
         latent_class = self.data['samples_latent_class'][idx, :]
         sdf = self.data['sdf'][idx]
         return latent_class, sdf
-
-if __name__=='__main__':
-    dataset_name = "ShapeNetCore"
-    dataset = SDFDataset(dataset_name)

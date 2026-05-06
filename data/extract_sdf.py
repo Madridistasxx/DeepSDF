@@ -1,14 +1,11 @@
-import os
-from datetime import datetime
-from glob import glob
+from pathlib import Path
 
+import hydra
 import numpy as np
 import point_cloud_utils as pcu
-import pybullet as pb
 import trimesh
-import yaml
+from omegaconf import DictConfig
 
-import config_files
 import data.ShapeNetCoreV2 as ShapeNetCoreV2
 import results
 from utils import utils_mesh
@@ -29,11 +26,12 @@ def combine_sample_latent(samples, latent_class):
     latent_class_full = np.tile(latent_class, (samples.shape[0], 1))   # repeat the latent code N times for stacking
     return np.hstack((latent_class_full, samples))
 
-
-def main(cfg):
+@hydra.main(version_base=None, config_path="../configs", config_name="config")
+def main(cfg: DictConfig):
   
     # Full paths to all .obj
-    obj_paths = glob(os.path.join(os.path.dirname(ShapeNetCoreV2.__file__), '*', '*', 'models', '*.obj'))
+    shapenet_root = Path(ShapeNetCoreV2.__file__).resolve().parent
+    obj_paths = sorted(shapenet_root.glob("*/*/models/*.obj"))
 
     # File to store the samples and SDFs
     samples_dict = dict()        
@@ -45,7 +43,7 @@ def main(cfg):
     for obj_idx, obj_path in enumerate(obj_paths):
 
         # Object unique index. Str to int by byte encoding
-        obj_idx_str = os.sep.join(obj_path.split(os.sep)[-4:-2]) # e.g. '02958343/1a2b3c4d5e6f7g8h9i0j'
+        obj_idx_str = Path(*obj_path.parts[-4:-2]).as_posix() # e.g. '02958343/1a2b3c4d5e6f7g8h9i0j'
         idx_str2int_dict[obj_idx_str] = obj_idx
         idx_int2str_dict[obj_idx] = obj_idx_str
 
@@ -72,14 +70,14 @@ def main(cfg):
 
         # Generate random points in the predefined volume that surrounds all the shapes.
         # NOTE: ShapeNet shapes are normalized within [-1, 1]^3
-        p_vol = np.random.rand(cfg['num_samples_in_volume'], 3) * 2 - 1
+        p_vol = np.random.rand(cfg.extract_sdf.num_samples_in_volume, 3) * 2 - 1
 
         # Sample within the object's bounding box. This ensures a higher ratio between points inside and outside the surface.
         v_min, v_max = verts.min(0), verts.max(0)
-        p_bbox = np.random.uniform(low=[v_min[0], v_min[1], v_min[2]], high=[v_max[0], v_max[1], v_max[2]], size=(cfg['num_samples_in_bbox'], 3))
+        p_bbox = np.random.uniform(low=[v_min[0], v_min[1], v_min[2]], high=[v_max[0], v_max[1], v_max[2]], size=(cfg.extract_sdf.num_samples_in_bbox, 3))
 
         # Sample points on the surface as face ids and barycentric coordinates
-        fid_surf, bc_surf = pcu.sample_mesh_random(verts, faces, cfg['num_samples_on_surface'])
+        fid_surf, bc_surf = pcu.sample_mesh_random(verts, faces, cfg.extract_sdf.num_samples_on_surface)
 
         # Compute 3D coordinates and normals of surface samples
         p_surf = pcu.interpolate_barycentric_coords(faces, fid_surf, bc_surf, verts)
@@ -93,15 +91,12 @@ def main(cfg):
         # The samples are p_total, while the latent class is [obj_idx]
         samples_dict[obj_idx]['samples_latent_class'] = combine_sample_latent(p_total, np.array([obj_idx], dtype=np.int32))
 
-    np.save(os.path.join(os.path.dirname(results.__file__), f'samples_dict_{cfg["dataset"]}.npy'), samples_dict)
+    results_root = Path(results.__file__).resolve().parent
+    np.save(results_root / f'samples_dict_{cfg.dataset.name}.npy', samples_dict)
 
-    np.save(os.path.join(os.path.dirname(results.__file__), f'idx_str2int_dict.npy'), idx_str2int_dict)
-    np.save(os.path.join(os.path.dirname(results.__file__), f'idx_int2str_dict.npy'), idx_int2str_dict)
+    np.save(results_root / f'idx_str2int_dict.npy', idx_str2int_dict)
+    np.save(results_root / f'idx_int2str_dict.npy', idx_int2str_dict)
 
 
 if __name__=='__main__':
-    cfg_path = os.path.join(os.path.dirname(config_files.__file__), 'extract_sdf.yaml')
-    with open(cfg_path, 'rb') as f:
-        cfg = yaml.load(f, Loader=yaml.FullLoader)
-
-    main(cfg)
+    main()
