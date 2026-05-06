@@ -1,0 +1,33 @@
+# Model configuration file
+
+name: DeepSDF
+
+# Model architecture
+architecture:
+  num_layers: 8   # Num network layers
+  inner_dim: 256   # Inner dimensions of the network
+  latent_size: 64   # Size of the latent vector
+  skip_connections: True
+
+# Optimizer configuration
+optimizer_model:
+  learning_rate: 0.00001 
+  weight_decay: 0
+
+optimizer_latent:
+  learning_rate: 0.001
+  weight_decay: 0
+
+# lr_scheduling configuration
+lr_scheduling:
+  lr_scheduler: True   # Learning rate scheduling
+  lr_multiplier: 0.9   # Multiplier for the learning rate scheduling
+  patience: 20   # Patience inthe learning rate scheduling
+
+
+# pretrained
+pretrain:
+  pretrained: False   # Use pretrain weights
+  pretrain_weights: ''   # Path to pretrain weights
+  pretrain_optim_model: ''   # Path to pretrain weights (model)
+  pretrain_optim_latent: ''   # Path to pretrain weights (latent codes)

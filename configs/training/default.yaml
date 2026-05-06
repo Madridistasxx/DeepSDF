@@ -1,0 +1,13 @@
+# Default Training Configuration
+# Override with: python main.py training=fast_debug
+# Or via CLI: python main.py training.batch_size=64
+
+epochs: 300
+batch_size: 16
+num_workers: 4
+loss_multiplier: 1
+sigma_regulariser: 0.01
+
+# Clamp configuration
+clamp: true  # Clip the network prediction
+clamp_value: 0.1  # Value for clipping
