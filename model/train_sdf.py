@@ -15,6 +15,7 @@ import data.dataset_sdf as dataset
 import model.model_sdf as sdf_model
 from utils import utils_deepsdf
 from utils.utils_deepsdf import SDFLoss_multishape
+from omegaconf import OmegaConf
 
 
 @hydra.main(version_base=None, config_path="../configs", config_name="config")
@@ -44,7 +45,11 @@ class Trainer:
         self.writer = SummaryWriter(log_dir=self.run_dir)
         self.log_path = self.run_dir / "settings.yaml"
         with open(self.log_path, "w") as f:
-            yaml.dump(self.cfg, f)
+            yaml.safe_dump(
+                OmegaConf.to_container(self.cfg, resolve=True),
+                f,
+                sort_keys=False,
+            )
 
         # calculate num objects in samples_dictionary, wich is the number of keys
         samples_dict_path = (
@@ -84,6 +89,7 @@ class Trainer:
         arch = model_config.get("architecture")
         self.model = (
             sdf_model.SDFModel(
+                self.cfg,
                 num_layers=arch.get("num_layers"),
                 skip_connections=arch.get("skip_connections"),
                 inner_dim=arch.get("inner_dim"),

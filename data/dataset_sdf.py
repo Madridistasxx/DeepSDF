@@ -26,9 +26,13 @@ class SDFDataset(Dataset):
         return
 
     def __len__(self):
-        return self.data['sdf'].shape[0]
+        return self.data['samples_latent_class'].shape[0]
 
     def __getitem__(self, idx):
         latent_class = self.data['samples_latent_class'][idx, :]
-        sdf = self.data['sdf'][idx]
-        return latent_class, sdf
+        if "sdf" in list(self.data.keys()):
+            sdf = self.data['sdf'][idx]
+            return latent_class, sdf
+        else:
+            udf = self.data['udf'][idx]
+            return latent_class, udf

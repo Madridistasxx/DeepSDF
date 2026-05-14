@@ -1,0 +1,6 @@
+# Tools Dataset Configuration
+
+name: tools
+data_root: "/mnt/data/datasets/tools"
+ddacs_only: true
+tool: die

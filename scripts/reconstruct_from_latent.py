@@ -28,7 +28,7 @@ def read_params(cfg):
     with open(training_settings_path, "rb") as f:
         training_settings = yaml.load(f, Loader=yaml.FullLoader)
 
-    return training_settings
+    return training_settings["model"]["architecture"]
 
 
 def reconstruct_object(
@@ -39,12 +39,16 @@ def reconstruct_object(
     Meshes are stored as .obj files under the same folder cerated during training, for example:
     - runs_sdf/<datetime>/meshes_training/mesh_0.obj
     """
-    sdf = utils_deepsdf.predict_sdf(latent_code, coords_batches, model)
+    field = utils_deepsdf.predict_field(latent_code, coords_batches, model)
+    level = cfg.reconstruct_from_latent.get("level", 0.01)
     try:
-        vertices, faces = utils_deepsdf.extract_mesh(grad_size_axis, sdf)
-    except:
-        print("Mesh extraction failed")
-        return
+        vertices, faces = utils_deepsdf.extract_mesh(
+            grad_size_axis,
+            field,
+            level=level,
+        )
+    except Exception as e:
+        print(f"Mesh extraction failed for obj_idx={obj_idx}: {e}")
 
     # save mesh as obj
     results_dir = Path(cfg.paths.results_dir)
@@ -72,6 +76,7 @@ def main(cfg: DictConfig):
     )
 
     model = sdf_model.SDFModel(
+        cfg,
         num_layers=training_settings["num_layers"],
         skip_connections=training_settings["latent_size"],
         latent_size=training_settings["latent_size"],
@@ -89,6 +94,7 @@ def main(cfg: DictConfig):
     coords_batches = torch.split(coords, 100000)
 
     # Load paths
+    index2int_path = results_dir / "idx_index2int_dict.npy"
     str2int_path = results_dir / "idx_str2int_dict.npy"
     results_dict_path = (
         results_dir
@@ -98,19 +104,32 @@ def main(cfg: DictConfig):
     )
 
     # Load dictionaries
-    str2int_dict = np.load(str2int_path, allow_pickle=True).item()
     results_dict = np.load(results_dict_path, allow_pickle=True).item()
 
-    for obj_id_path in cfg.reconstruct_from_latent.obj_ids:
-        # Get object index in the results dictionary
-        obj_idx = str2int_dict[obj_id_path]  # index in collected latent vector
-        # Get the latent code optimised during training
-        latent_code = results_dict["best_latent_codes"][obj_idx]
-        latent_code = torch.tensor(latent_code).to(device)
-
-        reconstruct_object(
-            cfg, latent_code, obj_idx, model, coords_batches, grad_size_axis
-        )
+    if cfg.dataset.name == "ShapeNetCore":
+        str2int_path = results_dir / "idx_str2int_dict.npy"
+        str2int_dict = np.load(str2int_path, allow_pickle=True).item()
+        for obj_id_path in cfg.reconstruct_from_latent.obj_ids:
+            # Get object index in the results dictionary
+            obj_idx = str2int_dict[obj_id_path]  # index in collected latent vector
+            # Get the latent code optimised during training
+            latent_code = results_dict["best_latent_codes"][obj_idx]
+            latent_code = torch.tensor(latent_code).to(device)
+            reconstruct_object(
+                cfg, latent_code, obj_idx, model, coords_batches, grad_size_axis
+            )
+    elif cfg.dataset.name == "tools":
+        index2int_path = results_dir / "idx_index2int_dict.npy"
+        index2int_dict = np.load(index2int_path, allow_pickle=True).item()
+        for obj_sample_index in cfg.reconstruct_from_latent.obj_sample_indices:
+            # Get object index in the results dictionary
+            obj_idx = index2int_dict[obj_sample_index]  # index in collected latent vector
+            # Get the latent code optimised during training
+            latent_code = results_dict["best_latent_codes"][obj_idx]
+            latent_code = torch.tensor(latent_code).to(device)
+            reconstruct_object(
+                cfg, latent_code, obj_idx, model, coords_batches, grad_size_axis
+            )
 
 
 if __name__ == "__main__":

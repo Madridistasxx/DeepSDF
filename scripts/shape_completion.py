@@ -35,7 +35,7 @@ def reconstruct_object(cfg, latent_code, obj_idx, model, coords_batches, grad_si
     Meshes are stored as .obj files under the same folder cerated during training, for example:
     - runs_sdf/<datetime>/meshes_training/mesh_0.obj
     """
-    sdf = utils_deepsdf.predict_sdf(latent_code, coords_batches, model)
+    sdf = utils_deepsdf.predict_field(latent_code, coords_batches, model)
     try:
         vertices, faces = utils_deepsdf.extract_mesh(grad_size_axis, sdf)
     except:
@@ -136,7 +136,7 @@ def main(cfg):
     best_latent_code = model.infer_latent_code(cfg, pointcloud, sdf_gt, writer, latent_code)
 
     # Extract mesh obtained with the latent code optimised at inference
-    sdf = utils_deepsdf.predict_sdf(best_latent_code, coords_batches, model)
+    sdf = utils_deepsdf.predict_field(best_latent_code, coords_batches, model)
     vertices, faces = utils_deepsdf.extract_mesh(grad_size_axis, sdf)
     output_mesh = utils_mesh._as_mesh(trimesh.Trimesh(vertices, faces))
 

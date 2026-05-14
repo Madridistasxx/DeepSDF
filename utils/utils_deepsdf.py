@@ -66,9 +66,9 @@ def get_volume_coords(resolution = 50):
 #     mp.plot(vertices, faces, c=vertices[:, 2], filename=path)
 
 
-def predict_sdf(latent, coords_batches, model):
+def predict_field(latent, coords_batches, model):
 
-    sdf = torch.tensor([], dtype=torch.float32).view(0, 1).to(device)
+    field = torch.tensor([], dtype=torch.float32).view(0, 1).to(device)
 
     model.eval()
     with torch.no_grad():
@@ -76,19 +76,50 @@ def predict_sdf(latent, coords_batches, model):
             latent_tile = torch.tile(latent, (coords.shape[0], 1))
             coords_latent = torch.hstack((latent_tile, coords))
             sdf_batch = model(coords_latent)
-            sdf = torch.vstack((sdf, sdf_batch))        
+            field = torch.vstack((field, sdf_batch))        
 
-    return sdf
+    return field
 
 
-def extract_mesh(grad_size_axis, sdf):
-    # Extract zero-level set with marching cubes
-    grid_sdf = sdf.view(grad_size_axis, grad_size_axis, grad_size_axis).detach().cpu().numpy()
-    vertices, faces, normals, _ = skimage.measure.marching_cubes(grid_sdf, level=0.00)
+def extract_mesh(grad_size_axis, field, level=0.01):
+    """
+    Extract mesh from a predicted field.
 
-    # Rescale vertices extracted with marching cubes (https://stackoverflow.com/questions/70834443/converting-indices-in-marching-cubes-to-original-x-y-z-space-visualizing-isosu)
+    For SDF:
+        level = 0.0
+
+    For UDF:
+        level should be a small positive value, e.g. 0.005, 0.01, 0.02.
+    """
+
+    grid_field = (
+        field.view(grad_size_axis, grad_size_axis, grad_size_axis)
+        .detach()
+        .cpu()
+        .numpy()
+    )
+
+    field_min = float(grid_field.min())
+    field_max = float(grid_field.max())
+
+    print(f"field min: {field_min:.6f}")
+    print(f"field max: {field_max:.6f}")
+    print(f"extract level: {level:.6f}")
+
+    if not (field_min <= level <= field_max):
+        raise ValueError(
+            f"Cannot extract mesh: level={level} is outside "
+            f"field range [{field_min}, {field_max}]"
+        )
+
+    vertices, faces, normals, _ = skimage.measure.marching_cubes(
+        grid_field,
+        level=level,
+    )
+
     x_max = np.array([1, 1, 1])
     x_min = np.array([-1, -1, -1])
-    vertices = vertices * ((x_max-x_min) / grad_size_axis) + x_min
+
+    vertices = vertices * ((x_max - x_min) / grad_size_axis) + x_min
 
     return vertices, faces
