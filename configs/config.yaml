@@ -33,11 +33,11 @@ extract_udf:
 
 # Reconstruct_from_latent configuration
 reconstruct_from_latent:
-  folder_sdf: '14_05_155151'   # Path containing training results, stored in results/runs_sdf, example: '14_05_2023'
+  folder_sdf: '14_05_173457'   # Path containing training results, stored in results/runs_sdf, example: '14_05_2023'
   obj_sample_indices: [18959]
   obj_ids: ['02942699/5d42d432ec71bfa1d5004b533b242ce6']   # List of object IDs to reconstruct from ShapeNetCore as category/instance, example: ['02942699/6d036fd1c70e5a5849493d905c02fa86'].
   resolution: 256
-  level: 20
+  level: 0.001
 
 # Hydra configuration
 # Hydra outputs go to /tmp and are ignored - MLflow is the single source of truth

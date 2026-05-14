@@ -2,7 +2,7 @@
 # Override with: python main.py training=fast_debug
 # Or via CLI: python main.py training.batch_size=64
 
-epochs: 100
+epochs: 300
 batch_size: 4096
 num_workers: 4
 loss_multiplier: 1

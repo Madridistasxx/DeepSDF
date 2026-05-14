@@ -139,9 +139,16 @@ def main(cfg: DictConfig):
 
             # Dictionary to store the samples and UDFs
             samples_dict[obj_idx] = dict()
+            verts = np.asarray(sample[tool].x)
+            faces = np.asarray(sample[tool].face.T)
 
-            verts = sample[tool].x
-            faces = sample[tool].face.T
+            # Normalize vertices
+            v_min = verts.min(axis=0)
+            v_max = verts.max(axis=0)
+            center = (v_min + v_max) / 2.0
+            scale = np.abs(verts - center).max()
+            margin = 0.8
+            verts = (verts - center) / scale * margin
 
             # Convert to Trimesh
             mesh = trimesh.Trimesh(vertices=verts, faces=faces)
@@ -176,6 +183,8 @@ def main(cfg: DictConfig):
             samples_dict[obj_idx]["samples_latent_class"] = combine_sample_latent(
                 p_total, np.array([obj_idx], dtype=np.int32)
             )
+            samples_dict[obj_idx]["center"] = center.astype(np.float32)
+            samples_dict[obj_idx]["scale"] = np.array([scale / margin], dtype=np.float32)
 
         np.save(results_root / f"idx_index2int_dict.npy", idx_index2int_dict)
         np.save(results_root / f"idx_int2index_dict.npy", idx_int2index_dict)

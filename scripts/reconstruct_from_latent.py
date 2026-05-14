@@ -27,8 +27,11 @@ def read_params(cfg):
     )
     with open(training_settings_path, "rb") as f:
         training_settings = yaml.load(f, Loader=yaml.FullLoader)
-
-    return training_settings["model"]["architecture"]
+    
+    if "model" in training_settings:
+        return training_settings["model"]["architecture"]
+    else:
+        return training_settings
 
 
 def reconstruct_object(
@@ -41,17 +44,22 @@ def reconstruct_object(
     """
     field = utils_deepsdf.predict_field(latent_code, coords_batches, model)
     level = cfg.reconstruct_from_latent.get("level", 0.01)
+    results_dir = Path(cfg.paths.results_dir)
     try:
         vertices, faces = utils_deepsdf.extract_mesh(
             grad_size_axis,
             field,
             level=level,
         )
+        samples_dict_path = results_dir / f"samples_dict_{cfg.dataset.name}.npy"
+        samples_dict = np.load(samples_dict_path, allow_pickle=True).item()
+        center = samples_dict[obj_idx]["center"]
+        scale = float(samples_dict[obj_idx]["scale"][0])
+        vertices = vertices * scale + center
     except Exception as e:
         print(f"Mesh extraction failed for obj_idx={obj_idx}: {e}")
 
     # save mesh as obj
-    results_dir = Path(cfg.paths.results_dir)
     mesh_dir = (
         results_dir
         / "runs_sdf"
