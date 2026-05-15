@@ -27,17 +27,20 @@ extract_sdf:
 
 # Extract_udf configuration
 extract_udf:
-  num_samples_on_surface: 3000   # Num samples on object surface
-  num_samples_in_bbox: 1000    # Num samples within the object bounding box (many points indise the shape)
-  near_surface_sigma: 0.01      # Sigma of surface noise
+  num_samples_on_surface: 6000
+  num_samples_in_bbox: 6000
+  num_samples_in_volume: 6000
+  near_surface_sigma: 0.01
+  volume_bounds_min: [-0.8, -0.8, -0.5]
+  volume_bounds_max: [0.8, 0.8, 0.5]
 
 # Reconstruct_from_latent configuration
 reconstruct_from_latent:
-  folder_sdf: '14_05_173457'   # Path containing training results, stored in results/runs_sdf, example: '14_05_2023'
+  folder_sdf: '15_05_112630'   # Path containing training results, stored in results/runs_sdf, example: '14_05_2023'
   obj_sample_indices: [18959]
   obj_ids: ['02942699/5d42d432ec71bfa1d5004b533b242ce6']   # List of object IDs to reconstruct from ShapeNetCore as category/instance, example: ['02942699/6d036fd1c70e5a5849493d905c02fa86'].
-  resolution: 256
-  level: 0.001
+  resolution: 512
+  level: 0.005
 
 # Hydra configuration
 # Hydra outputs go to /tmp and are ignored - MLflow is the single source of truth

@@ -35,8 +35,15 @@ def read_params(cfg):
 
 
 def reconstruct_object(
-    cfg, latent_code, obj_idx, model, coords_batches, grad_size_axis
-):
+        cfg,
+        latent_code,
+        obj_idx,
+        model,
+        coords_batches,
+        grad_size_axis,
+        bounds_min_np,
+        spacing,
+    ):
     """
     Reconstruct the object from the latent code and save the mesh.
     Meshes are stored as .obj files under the same folder cerated during training, for example:
@@ -50,6 +57,8 @@ def reconstruct_object(
             grad_size_axis,
             field,
             level=level,
+            bounds_min=bounds_min_np,
+            spacing=spacing,
         )
         samples_dict_path = results_dir / f"samples_dict_{cfg.dataset.name}.npy"
         samples_dict = np.load(samples_dict_path, allow_pickle=True).item()
@@ -58,6 +67,7 @@ def reconstruct_object(
         vertices = vertices * scale + center
     except Exception as e:
         print(f"Mesh extraction failed for obj_idx={obj_idx}: {e}")
+        return
 
     # save mesh as obj
     mesh_dir = (
@@ -86,17 +96,21 @@ def main(cfg: DictConfig):
     model = sdf_model.SDFModel(
         cfg,
         num_layers=training_settings["num_layers"],
-        skip_connections=training_settings["latent_size"],
+        skip_connections=training_settings["skip_connections"],
         latent_size=training_settings["latent_size"],
         inner_dim=training_settings["inner_dim"],
     ).to(device)
     model.load_state_dict(torch.load(weights, map_location=device))
 
     # Extract mesh obtained with the latent code optimised at inference
-    coords, grad_size_axis = utils_deepsdf.get_volume_coords(
-        cfg.reconstruct_from_latent.resolution
+    bounds_min = cfg.reconstruct_from_latent.get("bounds_min", [-1, -1, -1])
+    bounds_max = cfg.reconstruct_from_latent.get("bounds_max", [1, 1, 1])
+
+    coords, grad_size_axis, bounds_min_np, spacing = utils_deepsdf.get_volume_coords(
+        resolution=cfg.reconstruct_from_latent.resolution,
+        bounds_min=bounds_min,
+        bounds_max=bounds_max,
     )
-    coords = coords.to(device)
 
     # Split coords into batches because of memory limitations
     coords_batches = torch.split(coords, 100000)
@@ -124,7 +138,14 @@ def main(cfg: DictConfig):
             latent_code = results_dict["best_latent_codes"][obj_idx]
             latent_code = torch.tensor(latent_code).to(device)
             reconstruct_object(
-                cfg, latent_code, obj_idx, model, coords_batches, grad_size_axis
+                cfg,
+                latent_code,
+                obj_idx,
+                model,
+                coords_batches,
+                grad_size_axis,
+                bounds_min_np,
+                spacing,
             )
     elif cfg.dataset.name == "tools":
         index2int_path = results_dir / "idx_index2int_dict.npy"
@@ -136,7 +157,14 @@ def main(cfg: DictConfig):
             latent_code = results_dict["best_latent_codes"][obj_idx]
             latent_code = torch.tensor(latent_code).to(device)
             reconstruct_object(
-                cfg, latent_code, obj_idx, model, coords_batches, grad_size_axis
+                cfg,
+                latent_code,
+                obj_idx,
+                model,
+                coords_batches,
+                grad_size_axis,
+                bounds_min_np,
+                spacing,
             )
 
 

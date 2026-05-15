@@ -49,7 +49,7 @@ class SDFModel(torch.nn.Module):
         if self.cfg.dataset.name == "ShapeNetCore":
             self.final_layer = nn.Sequential(nn.Linear(inner_dim, output_dim), nn.Tanh())
         elif self.cfg.dataset.name == "tools":
-            self.final_layer = nn.Sequential(nn.Linear(inner_dim, output_dim), nn.Softplus())
+            self.final_layer = nn.Sequential(nn.Linear(inner_dim, output_dim), nn.Softplus(beta=10))
         self.skip_layer = nn.Sequential(nn.Linear(inner_dim, inner_dim - self.skip_tensor_dim), nn.ReLU())
 
 
@@ -61,7 +61,7 @@ class SDFModel(torch.nn.Module):
         Returns:
             sdf: output tensor of shape (batch_size, 1)
         """      
-        input_data = x.clone().detach()
+        input_data = x
 
         # Forward pass
         if self.skip_connections and self.num_layers >= 5:

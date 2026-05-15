@@ -14,7 +14,7 @@ from torch.utils.tensorboard import SummaryWriter
 import data.dataset_sdf as dataset
 import model.model_sdf as sdf_model
 from utils import utils_deepsdf
-from utils.utils_deepsdf import SDFLoss_multishape
+from utils.utils_deepsdf import SDFLoss_multishape, UDFLoss_multishape
 from omegaconf import OmegaConf
 
 
@@ -266,16 +266,14 @@ class Trainer:
             - latent_batch_codes: all latent codes per sample, shape (batch_size, latent_size)
         Return ground truth as y, and the latent codes for this batch.
         """
-        latent_classes_batch = (
-            batch[0][:, 0].view(-1, 1).to(torch.long)
-        )  # shape (batch_size, 1)
-        coords = batch[0][:, 1:]  # shape (batch_size, 3)
+        latent_classes_batch = batch[0][:, 0].view(-1, 1).to(self.device).long()
+        coords = batch[0][:, 1:].to(self.device)  # shape (batch_size, 3)
         latent_codes_batch = self.latent_codes[
             latent_classes_batch.view(-1)
         ]  # shape (batch_size, 128)
 
         x = torch.hstack((latent_codes_batch, coords))  # shape (batch_size, 131)
-        y = batch[1]  # (batch_size, 1)
+        y = batch[1].to(self.device)  # (batch_size, 1)
 
         return x, y, latent_classes_batch.view(-1), latent_codes_batch
 
@@ -296,20 +294,24 @@ class Trainer:
             )
 
             predictions = self.model(x)  # (batch_size, 1)
-            if self.cfg.training.clamp:
-                predictions = torch.clamp(
-                    predictions, -self.cfg.training.clamp_value, self.cfg.training.clamp_value
-                )
 
-            loss_value, loss_rec, loss_latent = (
-                self.cfg.training.loss_multiplier
-                * SDFLoss_multishape(
+            if self.cfg.dataset.name == "tools":
+                loss_value, loss_rec, loss_latent = UDFLoss_multishape(
                     y,
                     predictions,
-                    x[:, : self.cfg.model.architecture.latent_size],
+                    latent_codes_batch,
                     sigma=self.cfg.training.sigma_regulariser,
+                    clamp_value=self.cfg.training.clamp_value if self.cfg.training.clamp else None,
                 )
-            )
+            else:
+                loss_value, loss_rec, loss_latent = SDFLoss_multishape(
+                    y,
+                    predictions,
+                    latent_codes_batch,
+                    sigma=self.cfg.training.sigma_regulariser,
+                    clamp_value=self.cfg.training.clamp_value if self.cfg.training.clamp else None,
+                )
+            loss_value = self.cfg.training.loss_multiplier * loss_value
             loss_value.backward()
 
             self.optimizer_latent.step()
@@ -337,20 +339,25 @@ class Trainer:
             x, y, _, latent_codes_batch = self.generate_xy(batch)
 
             predictions = self.model(x)  # (batch_size, 1)
-            if self.cfg.training.clamp:
-                predictions = torch.clamp(
-                    predictions, -self.cfg.training.clamp_value, self.cfg.training.clamp_value
-                )
 
-            loss_value, loss_rec, loss_latent = (
-                self.cfg.training.loss_multiplier
-                * SDFLoss_multishape(
+            if self.cfg.dataset.name == "tools":
+                loss_value, loss_rec, loss_latent = UDFLoss_multishape(
                     y,
                     predictions,
                     latent_codes_batch,
-                    self.cfg.training.sigma_regulariser,
+                    sigma=self.cfg.training.sigma_regulariser,
+                    clamp_value=self.cfg.training.clamp_value if self.cfg.training.clamp else None,
                 )
-            )
+            else:
+                loss_value, loss_rec, loss_latent = SDFLoss_multishape(
+                    y,
+                    predictions,
+                    latent_codes_batch,
+                    sigma=self.cfg.training.sigma_regulariser,
+                    clamp_value=self.cfg.training.clamp_value if self.cfg.training.clamp else None,
+                )
+                
+            loss_value = self.cfg.training.loss_multiplier * loss_value
             total_loss += loss_value.data.cpu().numpy()
             total_loss_rec += loss_rec.data.cpu().numpy()
             total_loss_latent += loss_latent.data.cpu().numpy()

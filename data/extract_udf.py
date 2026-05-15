@@ -163,7 +163,7 @@ def main(cfg: DictConfig):
             # Compute 3D coordinates and normals of surface samples
             p_surf = pcu.interpolate_barycentric_coords(faces, fid_surf, bc_surf, verts)
 
-            # 2. near-surface sample, add noise to surface
+            # Near-surface sample, add noise to surface
             sigma = cfg.extract_udf.near_surface_sigma
             p_near = p_surf + np.random.normal(scale=sigma, size=p_surf.shape)
 
@@ -173,8 +173,15 @@ def main(cfg: DictConfig):
                 low=v_min, high=v_max, size=(cfg.extract_udf.num_samples_in_bbox, 3)
             )
 
+            # Generate random points in the predefined volume that surrounds all the shapes.
+            p_vol = np.random.uniform(
+                low=cfg.extract_udf.volume_bounds_min,
+                high=cfg.extract_udf.volume_bounds_max,
+                size=(cfg.extract_udf.num_samples_in_volume, 3),
+            )
+
             # Combine
-            p_total = np.vstack((p_surf, p_near, p_bbox))
+            p_total = np.vstack((p_surf, p_near, p_bbox, p_vol))
 
             # Comput the UDF of the random points
             udf, _, _ = pcu.closest_points_on_mesh(p_total, verts, faces)
